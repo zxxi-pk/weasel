@@ -806,7 +806,7 @@ void D2D::GetTextSize(const wstring& text,
 
 // Helper function to convert IWICBitmap to a format compatible with Direct2D
 static HRESULT ConvertWicBitmapToSupportedFormat(
-    IWICBitmap* pWicBitmap,
+    IWICBitmapSource* pWicBitmap,
     IWICImagingFactory* pWicFactory,
     IWICFormatConverter** ppConvertedBitmap) {
   if (!pWicBitmap || !pWicFactory || !ppConvertedBitmap)
@@ -904,6 +904,33 @@ HRESULT D2D::GetCachedBmpFromIcon(HICON hIcon, ComPtr<ID2D1Bitmap1>& pBitmap) {
     cachedIconBitmap = pBitmap;
   }
   return hr;
+}
+
+HRESULT D2D::GetBmpFromPngFile(const std::wstring& path,
+                               ComPtr<ID2D1Bitmap1>& pBitmap) {
+  pBitmap.Reset();
+  if (path.empty() || !dc)
+    return E_POINTER;
+  IWICImagingFactory* pWicFactory = DeviceResources::Get().wicFactory.Get();
+  if (!pWicFactory)
+    return E_POINTER;
+  ComPtr<IWICBitmapDecoder> pDecoder;
+  HRESULT hr = pWicFactory->CreateDecoderFromFilename(
+      path.c_str(), nullptr, GENERIC_READ, WICDecodeMetadataCacheOnDemand,
+      pDecoder.ReleaseAndGetAddressOf());
+  if (FAILED(hr))
+    return hr;
+  ComPtr<IWICBitmapFrameDecode> pFrame;
+  hr = pDecoder->GetFrame(0, pFrame.ReleaseAndGetAddressOf());
+  if (FAILED(hr))
+    return hr;
+  ComPtr<IWICFormatConverter> pConvertedBitmap;
+  hr = ConvertWicBitmapToSupportedFormat(
+      pFrame.Get(), pWicFactory, pConvertedBitmap.ReleaseAndGetAddressOf());
+  if (FAILED(hr))
+    return hr;
+  return dc->CreateBitmapFromWicBitmap(pConvertedBitmap.Get(), nullptr,
+                                       pBitmap.ReleaseAndGetAddressOf());
 }
 
 HRESULT

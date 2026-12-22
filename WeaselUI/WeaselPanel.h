@@ -62,6 +62,10 @@ class WeaselPanel {
   void _UpdateHideCandidates();
 
   void _UpdateOffsetY(CRect& arc, CRect& prc);
+  // JujuZhuzhu cat strip helpers.
+  bool _UpdateCatSide(const RECT& rc);
+  void _LoadCatBitmap();
+  void _DrawCat();
 
   void DoPaint();
   void OnDestroy();
@@ -131,6 +135,12 @@ class WeaselPanel {
   int m_lastWindowHeight = -1;
   unsigned m_layoutGeneration = 0;
   bool m_refreshPending = false;
+  // JujuZhuzhu: cats on the left when the text cursor is on the right
+  // half of the screen, and vice versa. m_catBitmap is tied to the
+  // current Direct2D device and is dropped on device reset.
+  bool m_catOnLeft = true;
+  bool m_catLoadFailed = false;
+  ComPtr<ID2D1Bitmap1> m_catBitmap;
 
  public:
   void ShowWithTimeout(size_t millisec);

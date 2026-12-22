@@ -8,6 +8,11 @@ if exist env.bat call env.bat
 
 if not defined WEASEL_ROOT set WEASEL_ROOT=%CD%
 
+rem decode cat assets shipped as base64 text
+if not exist "%WEASEL_ROOT%\output\data\cats" mkdir "%WEASEL_ROOT%\output\data\cats"
+powershell -NoProfile -Command "[IO.File]::WriteAllBytes('%WEASEL_ROOT%\output\data\cats\juju-zhuzhu.png',[Convert]::FromBase64String((Get-Content -Raw '%WEASEL_ROOT%\output\data\cats\juju-zhuzhu.png.b64')))"
+powershell -NoProfile -Command "[IO.File]::WriteAllBytes('%WEASEL_ROOT%\resource\weasel.ico',[Convert]::FromBase64String((Get-Content -Raw '%WEASEL_ROOT%\resource\weasel.ico.b64')))"
+
 if not defined VERSION_MAJOR set VERSION_MAJOR=0
 if not defined VERSION_MINOR set VERSION_MINOR=18
 if not defined VERSION_PATCH set VERSION_PATCH=0

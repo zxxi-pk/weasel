@@ -136,6 +136,9 @@ struct D2D {
                      DWRITE_FONT_STRETCH& fontStretch);
   HRESULT GetBmpFromIcon(HICON hIcon, ComPtr<ID2D1Bitmap1>& pBitmap);
   HRESULT GetCachedBmpFromIcon(HICON hIcon, ComPtr<ID2D1Bitmap1>& pBitmap);
+  // JujuZhuzhu: load a PNG file (cat artwork) as a Direct2D bitmap.
+  HRESULT GetBmpFromPngFile(const std::wstring& path,
+                            ComPtr<ID2D1Bitmap1>& pBitmap);
 
   HRESULT CreateRoundedRectanglePath(const RECT& rc,
                                      float radius,

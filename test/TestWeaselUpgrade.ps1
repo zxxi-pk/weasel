@@ -12,7 +12,7 @@ if ($env:GITHUB_ACTIONS -ne 'true') {
 
 $tipWeasel = '0804:{A3F4CDED-B1E9-41EE-9CA6-7B4D0DE6CB0A}{3D02CAB6-2B8E-4781-BA20-1C9267529467}'
 $tipPinyin = '0804:{81D4E9C9-1D3B-41BC-9E6C-4B40BF79E35E}{FA550B04-5AD7-411F-A5AC-CA038EC515D7}'
-$registryPath = 'HKLM:\SOFTWARE\WOW6432Node\Rime\Weasel'
+$registryPath = 'HKLM:\SOFTWARE\WOW6432Node\JujuZhuzhu\IME'
 
 function Invoke-Setup([string]$Path, [string]$Arguments) {
   Write-Output ('Running: ' + $Path + ' ' + $Arguments)

@@ -153,14 +153,14 @@ DWORD ServerImpl::OnCommand(WEASEL_IPC_COMMAND uMsg,
 }
 
 HWND ServerImpl::Start() {
-  std::wstring instanceName = L"(WEASEL)Furandōru-Sukāretto-";
+  std::wstring instanceName = L"(JUJUZHUZHU)Cat-";
   instanceName += getUsername();
   HANDLE hMutexOneInstance = ::CreateMutex(NULL, FALSE, instanceName.c_str());
   bool areYouOK = (::GetLastError() == ERROR_ALREADY_EXISTS ||
                    ::GetLastError() == ERROR_ACCESS_DENIED);
 
   if (areYouOK) {
-    LOG(ERROR) << "another WeaselServer instance is already running";
+    LOG(ERROR) << "another JujuZhuzhu server instance is already running";
     return 0;  // assure single instance
   }
 

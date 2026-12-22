@@ -559,3 +559,47 @@ void StandardLayout::_LayoutInlineRect(const CSize& size,
       width += STATUS_ICON_SIZE;
   }
 }
+
+// JujuZhuzhu: widen the laid-out window by cat_width and, when the cats
+// sit on the left, shift every content rectangle right by the same
+// amount so candidates, preedit and mouse click areas all move together
+// and nothing is covered by the artwork. The cat image itself is never
+// mirrored: Juju (bigger) stays left of Zhuzhu (smaller) inside the
+// image; only the whole strip changes side.
+void StandardLayout::ApplyCatStrip() {
+  cat_rect.SetRectEmpty();
+  if (cat_width <= 0)
+    return;
+  if (cat_on_left) {
+    auto shift = [this](CRect& rc) {
+      if (rc.left || rc.right || rc.top || rc.bottom)
+        rc.OffsetRect(cat_width, 0);
+    };
+    shift(_preeditRect);
+    shift(_auxiliaryRect);
+    shift(_highlightRect);
+    shift(_statusIconRect);
+    shift(_prePageRect);
+    shift(_nextPageRect);
+    shift(_preeditBeforeRect);
+    shift(_preeditHiliteRect);
+    shift(_preeditAfterRect);
+    shift(_auxBeforeRect);
+    shift(_auxHiliteRect);
+    shift(_auxAfterRect);
+    for (int i = 0; i < MAX_CANDIDATES_COUNT; ++i) {
+      shift(_candidateRects[i]);
+      shift(_candidateLabelRects[i]);
+      shift(_candidateTextRects[i]);
+      shift(_candidateCommentRects[i]);
+    }
+  }
+  _contentSize.cx += cat_width;
+  _contentRect.right += cat_width;
+  _bgRect.right += cat_width;
+  if (cat_on_left)
+    cat_rect.SetRect(0, 0, cat_width, _contentSize.cy);
+  else
+    cat_rect.SetRect(_contentSize.cx - cat_width, 0, _contentSize.cx,
+                     _contentSize.cy);
+}

@@ -180,6 +180,8 @@ void WeaselPanel::DestroyWindow() {
 void WeaselPanel::ReleaseAllResources() {
   // ensure timers are killed before releasing window/device resources
   _ClearTimers();
+  if (!IsLoaderLockHeld())
+    m_catBitmap.Reset();
 
   if (m_pD2D) {
     if (IsLoaderLockHeld()) {
@@ -197,6 +199,11 @@ void WeaselPanel::ReleaseAllResources() {
 void WeaselPanel::MoveTo(RECT rc) {
   if (!m_hWnd || !m_layout || !m_pD2D || IsLoaderLockHeld())
     return;
+  // JujuZhuzhu: flip the cat strip when the text cursor crosses to the
+  // other half of the screen, then fall through to normal repositioning
+  // with the rebuilt layout. Preview mode keeps the cats on the left.
+  if (!m_preview_mode && _UpdateCatSide(rc))
+    Refresh();
   m_redraw_by_monitor_change = false;
   bool should_reset_sticky =
       (m_ctx.empty() || (abs(rc.left - m_inputPos.left) > 50) ||
@@ -345,12 +352,29 @@ void WeaselPanel::Refresh() {
                 : DXGI_ERROR_DEVICE_REMOVED;
   if (hr != S_OK) {
     DEBUG << "Device removed detected: " << HRESULTToString(hr);
+    m_catBitmap.Reset();
+    m_catLoadFailed = false;
     DeviceResources::Get().Reset();
     if (m_pD2D->swapChain)  // only reinit window resources if attached
       m_pD2D->InitDirect2D();
   }
+  // Note: cat side is updated in MoveTo() from the fresh cursor rect;
+  // updating here from the stale m_inputPos would flip it straight back.
   _CreateLayout();
+  // JujuZhuzhu: horizontal layout only in v1 (vertical/fullscreen have
+  // no cat strip). Only widen the window when there are candidates and
+  // the cat image loaded; on any failure this degrades to stock Weasel.
+  if (m_style.layout_type == UIStyle::LAYOUT_HORIZONTAL &&
+      m_candidateCount > 0 && !hide_candidates) {
+    _LoadCatBitmap();
+    if (m_catBitmap) {
+      if (auto* std_layout = dynamic_cast<StandardLayout*>(m_layout.get()))
+        std_layout->SetCatStrip(DPI_SCALE(96), m_catOnLeft);
+    }
+  }
   m_layout->DoLayout();
+  if (auto* std_layout = dynamic_cast<StandardLayout*>(m_layout.get()))
+    std_layout->ApplyCatStrip();
   if (!_ResizeWindow())
     return;
   if (m_preview_mode) {
@@ -401,7 +425,7 @@ BOOL WeaselPanel::Create(HWND parent, bool preview_mode) {
   wc.lpfnWndProc = WeaselPanel::WindowProc;
   wc.hInstance = hInstance;
   wc.hCursor = LoadCursor(NULL, IDC_ARROW);
-  wc.lpszClassName = L"WeaselPanel";
+  wc.lpszClassName = L"JujuZhuzhuPanel";
   ATOM atom = RegisterClass(&wc);
   if (!atom && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
     return FALSE;
@@ -411,7 +435,7 @@ BOOL WeaselPanel::Create(HWND parent, bool preview_mode) {
                          (m_preview_mode ? 0 : WS_EX_TOPMOST) |
                          WS_EX_NOREDIRECTIONBITMAP;
   m_hWnd = CreateWindowEx(
-      ex_style, L"WeaselPanel", L"WeaselPanel", WS_POPUP | WS_CLIPSIBLINGS,
+      ex_style, L"JujuZhuzhuPanel", L"JujuZhuzhuPanel", WS_POPUP | WS_CLIPSIBLINGS,
       CW_USEDEFAULT, CW_USEDEFAULT, 10, 10, parent, nullptr, hInstance, this);
   if (m_hWnd) {
     if (!m_pD2D) {
@@ -456,6 +480,90 @@ void WeaselPanel::_UpdateOffsetY(CRect& arc, CRect& prc) {
   }
 }
 
+// JujuZhuzhu: decide which side the cats sit on. Cursor on the right
+// half of the monitor work area -> cats on the left of the candidate
+// window; cursor on the left half -> cats on the right. An 80px
+// hysteresis band around the midline keeps the cats from flapping when
+// the cursor hovers near the centre. Returns true when the side changed.
+bool WeaselPanel::_UpdateCatSide(const RECT& rc) {
+  if (rc.left == 0 && rc.top == 0 && rc.right == 0 && rc.bottom == 0)
+    return false;
+  HMONITOR mon = MonitorFromRect(&rc, MONITOR_DEFAULTTONEAREST);
+  MONITORINFO info;
+  info.cbSize = sizeof(MONITORINFO);
+  if (!mon || !GetMonitorInfo(mon, &info))
+    return false;
+  const int mid = (info.rcWork.left + info.rcWork.right) / 2;
+  const int hysteresis = 80;
+  bool want_left = m_catOnLeft;
+  if (rc.left > mid + hysteresis)
+    want_left = true;
+  else if (rc.left < mid - hysteresis)
+    want_left = false;
+  if (want_left == m_catOnLeft)
+    return false;
+  m_catOnLeft = want_left;
+  return true;
+}
+
+// JujuZhuzhu: load data\cats\juju-zhuzhu.png next to the executable
+// once and cache it. Failure is sticky until the next device reset and
+// simply disables the cat strip.
+void WeaselPanel::_LoadCatBitmap() {
+  if (m_catBitmap || m_catLoadFailed || !m_pD2D || !m_pD2D->dc)
+    return;
+  WCHAR exe_path[MAX_PATH] = {0};
+  if (!GetModuleFileNameW(nullptr, exe_path, _countof(exe_path))) {
+    m_catLoadFailed = true;
+    return;
+  }
+  std::wstring path(exe_path);
+  const size_t slash = path.find_last_of(L"\\/");
+  if (slash == std::wstring::npos) {
+    m_catLoadFailed = true;
+    return;
+  }
+  path = path.substr(0, slash + 1) + L"data\\cats\\juju-zhuzhu.png";
+  HRESULT hr = m_pD2D->GetBmpFromPngFile(path, m_catBitmap);
+  if (FAILED(hr) || !m_catBitmap) {
+    DEBUG << "JujuZhuzhu cat image load failed: " << HRESULTToString(hr);
+    m_catBitmap.Reset();
+    m_catLoadFailed = true;
+  }
+}
+
+// JujuZhuzhu: draw the whole cat image (never mirrored) fitted into the
+// cat strip, bottom-aligned like the cats are peeking over the bar.
+void WeaselPanel::_DrawCat() {
+  if (hide_candidates || !m_pD2D || !m_pD2D->dc || !m_layout)
+    return;
+  auto* std_layout = dynamic_cast<StandardLayout*>(m_layout.get());
+  if (!std_layout || std_layout->cat_width <= 0)
+    return;
+  _LoadCatBitmap();
+  if (!m_catBitmap)
+    return;
+  const CRect& strip = std_layout->cat_rect;
+  const D2D1_SIZE_F bmp = m_catBitmap->GetSize();
+  if (bmp.width <= 0 || bmp.height <= 0 || strip.Width() <= 0 ||
+      strip.Height() <= 0)
+    return;
+  const float inset = 4.0f;
+  const float avail_w = strip.Width() - 2 * inset;
+  const float avail_h = strip.Height() - 2 * inset;
+  if (avail_w <= 0 || avail_h <= 0)
+    return;
+  float scale = avail_w / bmp.width;
+  if (bmp.height * scale > avail_h)
+    scale = avail_h / bmp.height;
+  const float w = bmp.width * scale;
+  const float h = bmp.height * scale;
+  const float x = strip.left + (strip.Width() - w) / 2;
+  const float y = strip.bottom - inset - h;
+  m_pD2D->dc->DrawBitmap(m_catBitmap.Get(),
+                         D2D1::RectF(x, y, x + w, y + h));
+}
+
 void WeaselPanel::DoPaint() {
   if (IsLoaderLockHeld() || !m_pD2D || !m_layout)
     return;
@@ -486,6 +594,7 @@ void WeaselPanel::DoPaint() {
                      DPI_SCALE(m_style.border), m_style.back_color,
                      m_style.shadow_color, m_style.border_color, roundInfo);
     }
+    _DrawCat();
     CRect& prc = m_layout->GetPreeditRect();
     CRect& arc = m_layout->GetAuxiliaryRect();
     // if vertical auto reverse triggered

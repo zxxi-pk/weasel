@@ -15,6 +15,17 @@ class StandardLayout : public Layout {
     RecalculateSizes();
   }
   virtual void DoLayout() = 0;
+  // JujuZhuzhu cat strip: an extra vertical band on one side of the
+  // candidate window holding the cat artwork. Set before DoLayout(),
+  // applied by ApplyCatStrip() right after DoLayout().
+  void SetCatStrip(int width, bool on_left) {
+    cat_width = width;
+    cat_on_left = on_left;
+  }
+  void ApplyCatStrip();
+  int cat_width = 0;
+  bool cat_on_left = true;
+  CRect cat_rect;
   virtual CSize& GetContentSize() { return _contentSize; };
   void RecalculateSizes();
   virtual CRect& GetPreeditRect() { return _preeditRect; };
