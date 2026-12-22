@@ -434,9 +434,10 @@ BOOL WeaselPanel::Create(HWND parent, bool preview_mode) {
   const DWORD ex_style = WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE |
                          (m_preview_mode ? 0 : WS_EX_TOPMOST) |
                          WS_EX_NOREDIRECTIONBITMAP;
-  m_hWnd = CreateWindowEx(
-      ex_style, L"JujuZhuzhuPanel", L"JujuZhuzhuPanel", WS_POPUP | WS_CLIPSIBLINGS,
-      CW_USEDEFAULT, CW_USEDEFAULT, 10, 10, parent, nullptr, hInstance, this);
+  m_hWnd =
+      CreateWindowEx(ex_style, L"JujuZhuzhuPanel", L"JujuZhuzhuPanel",
+                     WS_POPUP | WS_CLIPSIBLINGS, CW_USEDEFAULT, CW_USEDEFAULT,
+                     10, 10, parent, nullptr, hInstance, this);
   if (m_hWnd) {
     if (!m_pD2D) {
       DEBUG << "m_style.font_face: " << m_style.font_face;
@@ -560,8 +561,7 @@ void WeaselPanel::_DrawCat() {
   const float h = bmp.height * scale;
   const float x = strip.left + (strip.Width() - w) / 2;
   const float y = strip.bottom - inset - h;
-  m_pD2D->dc->DrawBitmap(m_catBitmap.Get(),
-                         D2D1::RectF(x, y, x + w, y + h));
+  m_pD2D->dc->DrawBitmap(m_catBitmap.Get(), D2D1::RectF(x, y, x + w, y + h));
 }
 
 void WeaselPanel::DoPaint() {
