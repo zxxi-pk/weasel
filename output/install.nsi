@@ -25,7 +25,7 @@ Unicode true
 Name "菊菊猪猪 ${WEASEL_VERSION}"
 
 ; The file to write
-OutFile "archives\jujuzhuzhu-${PRODUCT_VERSION}-installer.exe"
+OutFile "archives\weasel-jujuzhuzhu-${PRODUCT_VERSION}-installer.exe"
 
 VIProductVersion "${WEASEL_VERSION}.${WEASEL_BUILD}"
 VIAddVersionKey /LANG=2052 "ProductName" "菊菊猪猪"
